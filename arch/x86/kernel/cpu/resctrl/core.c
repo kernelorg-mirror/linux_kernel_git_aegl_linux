@@ -1237,7 +1237,7 @@ static __init bool get_rdt_alloc_resources(void)
 	if (rdt_alloc_capable)
 		return true;
 
-	if (!boot_cpu_has(X86_FEATURE_RDT_A))
+	if (!cpu_feature_enabled(X86_FEATURE_RDT_A))
 		return false;
 
 	if (rdt_cpu_has(X86_FEATURE_CAT_L3)) {
