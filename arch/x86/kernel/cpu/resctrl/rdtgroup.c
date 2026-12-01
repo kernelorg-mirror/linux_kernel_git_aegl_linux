@@ -244,7 +244,7 @@ static void reset_single_ctrl(struct msr_param *m)
 		hw_dom = resctrl_to_arch_ctrl_dom(d);
 
 		for (i = 0; i < hw_res->num_closid; i++)
-			hw_dom->ctrl_val[i] = resctrl_get_default_ctrlval(ctrl);
+			hw_dom->ctrl_val[i] = resctrl_get_default_ctrlval(ctrl, d);
 		m->dom = d;
 		if (hw_ctrl->msr_update)
 			smp_call_function_any(&d->hdr.cpu_mask, rdt_ctrl_update, m, 1);
