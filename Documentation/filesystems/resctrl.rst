@@ -91,6 +91,9 @@ related to allocation:
 "cbm_mask":
 		The bitmask which is valid for this resource.
 		This mask is equivalent to 100%.
+		On systems that support asymmetric, per-domain,
+		cache allocation bitmasks this is the minimum
+		mask across all domains.
 "min_cbm_bits":
 		The minimum number of consecutive bits which
 		must be set when writing a mask.
