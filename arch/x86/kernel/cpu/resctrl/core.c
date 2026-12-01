@@ -443,6 +443,28 @@ static __init bool __rdt_get_mem_config_amd(struct rdt_resource *r)
 	return true;
 }
 
+static int rdt_get_cache_asym_cbm_len(enum resctrl_res_level rid)
+{
+	union cpuid_0x10_1_eax eax;
+	u32 ebx, ecx, edx;
+	int subleaf;
+
+	switch (rid) {
+	case RDT_RESOURCE_L3:
+		subleaf = 1;
+		break;
+	case RDT_RESOURCE_L2:
+		subleaf = 2;
+		break;
+	default:
+		pr_info("Unexpected resource %d\n", rid);
+		return 0;
+	}
+	cpuid_count(CPUID_LEAF_RDT_A_ASYM, subleaf, &eax.full, &ebx, &ecx, &edx);
+
+	return eax.split.cbm_len + 1;
+}
+
 static struct resctrl_ctrl *rdt_get_cache_alloc_cfg(int leaf, int idx, struct rdt_resource *r)
 {
 	struct rdt_hw_resource *hw_res = resctrl_to_arch_res(r);
@@ -789,8 +811,14 @@ static void domain_add_cpu_ctrl(int cpu, struct rdt_resource *r,
 	d->hdr.rid = r->rid;
 	cpumask_set_cpu(cpu, &d->hdr.cpu_mask);
 
-	if (ctrl->type == RESCTRL_CTRL_BITMAP)
-		d->cbm_len = ctrl->bitmap.cbm_len;
+	if (ctrl->type == RESCTRL_CTRL_BITMAP) {
+		if (ctrl->asymmetric) {
+			d->cbm_len = rdt_get_cache_asym_cbm_len(r->rid);
+			ctrl->bitmap.cbm_len = min(ctrl->bitmap.cbm_len, d->cbm_len);
+		} else {
+			d->cbm_len = ctrl->bitmap.cbm_len;
+		}
+	}
 
 	rdt_domain_reconfigure_cdp(r);
 
@@ -1264,6 +1292,23 @@ static __init bool get_rdt_alloc_resources(void)
 			list_add(&ctrl->entry, &r->controls);
 			r->alloc_capable = true;
 			ret = true;
+		}
+	} else if (rdt_cpu_has(X86_FEATURE_CAT_L2_ASYM)) {
+		/* CPUID 0x28.2 fields are same format as 0x10.1 */
+		r = &rdt_resources_all[RDT_RESOURCE_L2].r_resctrl;
+		ctrl = rdt_get_cache_alloc_cfg(CPUID_LEAF_RDT_A_ASYM, 2, r);
+		if (ctrl) {
+			if (ctrl->bitmap.shareable_bits) {
+				pr_info("No support for asymmetric L2 with shareable bits\n");
+				kfree(container_of(ctrl, struct resctrl_hw_ctrl, r_ctrl));
+			} else {
+				if (rdt_cpu_has(X86_FEATURE_CDP_L2_ASYM))
+					rdt_get_cdp_l2_config();
+				list_add(&ctrl->entry, &r->controls);
+				r->alloc_capable = true;
+				ctrl->asymmetric = true;
+				ret = true;
+			}
 		}
 	}
 

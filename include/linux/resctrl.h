@@ -431,6 +431,7 @@ enum resctrl_ctrl_name {
  *		resource name (rdt_resource_final::name), @name, and the scope
  *		of the resource (rdt_resource::alloc_scope) and control
  *		(@scope).
+ * @asymmetric:	This control may have different per-domain parameters.
  * @schema_suf:	Suffix of schema that is appended to rdt_resource_final::name
  *		during resctrl mount to produce the control schema displayed to
  *		user space. Constructed once by resctrl filesystem during
@@ -452,6 +453,7 @@ struct resctrl_ctrl {
 	enum resctrl_scope	scope;
 	enum resctrl_ctrl_type	type;
 	enum resctrl_ctrl_name	name;
+	bool			asymmetric;
 	char			schema_suf[32];
 	union {
 		struct resctrl_ctrl_bitmap	bitmap;
